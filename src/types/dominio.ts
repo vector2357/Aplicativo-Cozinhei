@@ -68,6 +68,24 @@ export type ReceitaGuia = {
   fonte: string;
 };
 
+/**
+ * O que a importação lê de uma página, antes de virar receita-guia. Não é uma
+ * `ReceitaGuia` ainda: esta ninguém aprovou nem guardou — é o que a tela mostra
+ * para o usuário conferir.
+ */
+export type ReceitaImportada = {
+  nome: string;
+  /** Tempo total já formatado: "1h10". Ausente quando a página não declara. */
+  tempo?: string;
+  /** Rendimento como a página declara: "7 porções". */
+  porcoes?: string;
+  ingredientes: string[];
+  passos: string[];
+  /** O domínio de onde veio: "tudogostoso.com.br". */
+  fonte: string;
+  endereco: string;
+};
+
 /** Resumo do mês exibido no cartão escuro da tela de início. */
 export type ResumoMes = {
   /** Rótulo do período: "agosto até aqui". */

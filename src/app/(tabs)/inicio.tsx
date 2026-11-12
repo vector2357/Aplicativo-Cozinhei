@@ -128,9 +128,9 @@ export default function TelaInicio() {
                 <Botao
                   titulo="+ importar"
                   variante="fantasma"
-                  onPress={() => emConstrucao.anunciar(DESTINOS.importarReceita)}
+                  onPress={() => router.push('/importar')}
                   style={estilos.importar}
-                  accessibilityHint="explica quando a importação de receitas fica disponível"
+                  accessibilityHint="abre a tela de importar uma receita de um link"
                 />
               </View>
             </>

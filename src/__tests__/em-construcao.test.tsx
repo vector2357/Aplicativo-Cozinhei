@@ -89,14 +89,6 @@ describe('controles sem rota anunciam o destino', () => {
     expect(screen.getByText(DESTINOS.outraConta.titulo)).toBeTruthy();
   });
 
-  it('"+ importar" anuncia a importação de receita', async () => {
-    await render(<TelaInicio />, { wrapper: comSessao });
-
-    await fireEvent.press(screen.getByRole('button', { name: '+ importar' }));
-
-    expect(screen.getByText(DESTINOS.importarReceita.titulo)).toBeTruthy();
-  });
-
   it('o cartão de receita-guia anuncia a tela da receita', async () => {
     await render(<TelaInicio />, { wrapper: comSessao });
 
@@ -110,7 +102,7 @@ describe('controles sem rota anunciam o destino', () => {
   /** Nenhum desses controles pode navegar: a rota não existe. */
   it('anunciar um destino nunca navega', async () => {
     await render(<TelaInicio />, { wrapper: comSessao });
-    await fireEvent.press(screen.getByRole('button', { name: '+ importar' }));
+    await fireEvent.press(screen.getByLabelText(/receita-guia Bolo de cenoura da vó/));
 
     expect(mockEmpurrar).not.toHaveBeenCalled();
     expect(mockSubstituir).not.toHaveBeenCalled();
@@ -118,6 +110,15 @@ describe('controles sem rota anunciam o destino', () => {
 });
 
 describe('controles com rota navegam de verdade', () => {
+  /** Era um destino anunciado até a etapa 06, quando a tela passou a existir. */
+  it('"+ importar" abre a tela de importar receita', async () => {
+    await render(<TelaInicio />, { wrapper: comSessao });
+
+    await fireEvent.press(screen.getByRole('button', { name: '+ importar' }));
+
+    expect(mockEmpurrar).toHaveBeenCalledWith('/importar');
+  });
+
   it('"ver sua evolução" abre a tela de evolução', async () => {
     await render(<TelaInicio />, { wrapper: comSessao });
 

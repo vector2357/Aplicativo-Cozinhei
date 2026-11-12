@@ -62,6 +62,7 @@ function Rotas({ fontesProntas }: { fontesProntas: boolean }) {
       <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
       {/* Segundo nível: o movimento diz que se entrou num nível. */}
       <Stack.Screen name="evolucao" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="importar" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="execucao/[id]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="prato/[id]" options={{ animation: 'slide_from_right' }} />
       {/* Criação em modal, e sem gesto: sair daqui passa pela confirmação. */}

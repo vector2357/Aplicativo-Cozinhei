@@ -17,14 +17,6 @@ export const DESTINOS = {
       'a escolha de uma conta Google que ainda não está neste aparelho, pelo fluxo oficial do provedor.',
   },
 
-  /** "+ importar", no cabeçalho das receitas-guia. */
-  importarReceita: {
-    titulo: 'importar receita-guia',
-    etapa: 'etapa 05',
-    descricao:
-      'trazer uma receita de link, pdf ou foto e guardar como referência para as suas execuções.',
-  },
-
   /** Toque num cartão do carrossel de receitas-guia. */
   receitaGuia: {
     titulo: 'receita-guia',

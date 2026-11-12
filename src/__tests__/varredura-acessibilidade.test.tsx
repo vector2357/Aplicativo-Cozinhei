@@ -25,6 +25,7 @@ import TelaEntrar from '@/app/index';
 import TelaEvolucao from '@/app/evolucao';
 import TelaExecucao from '@/app/execucao/[id]';
 import TelaHistorico from '@/app/(tabs)/historico';
+import TelaImportar from '@/app/importar';
 import TelaInicio from '@/app/(tabs)/inicio';
 import TelaPerfil from '@/app/(tabs)/perfil';
 import TelaPrato from '@/app/prato/[id]';
@@ -38,7 +39,7 @@ const comSessao = ({ children }: { children: React.ReactNode }) => (
   </SafeAreaProvider>
 );
 
-/** As nove telas do app. A varredura roda em todas, não numa amostra. */
+/** As dez telas do app. A varredura roda em todas, não numa amostra. */
 const TELAS = [
   { nome: '/', Tela: TelaEntrar },
   { nome: '/criar-conta', Tela: TelaCriarConta },
@@ -49,6 +50,7 @@ const TELAS = [
   { nome: '/prato/[id]', Tela: TelaPrato },
   { nome: '/execucao/[id]', Tela: TelaExecucao },
   { nome: '/evolucao', Tela: TelaEvolucao },
+  { nome: '/importar', Tela: TelaImportar },
 ] as const;
 
 /** Papéis que o usuário pode acionar — os que estas duas regras cobrem. */

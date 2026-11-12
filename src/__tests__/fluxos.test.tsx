@@ -256,17 +256,18 @@ describe('fluxo · nenhum controle fica mudo', () => {
   it('todo controle da tela de início devolve alguma coisa ao toque', async () => {
     const app = await entrarEIrPara('/inicio');
 
-    // "+ importar" não navega, mas explica.
-    await fireEvent.press(screen.getByRole('button', { name: '+ importar' }));
-    expect(screen.getByText('importar receita-guia')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'entendi' }));
-
-    // A receita-guia também.
+    // A receita-guia não navega, mas explica.
     await fireEvent.press(screen.getByLabelText(/receita-guia Bolo de cenoura da vó/));
     expect(screen.getByText('receita-guia')).toBeTruthy();
 
-    // Nenhum dos dois navegou: a rota ainda não existe.
+    // Não navegou: a rota ainda não existe.
     expect(app.caminho()).toBe('/inicio');
+    await fireEvent.press(screen.getByRole('button', { name: 'entendi' }));
+
+    // "+ importar" tem rota desde a etapa 06, e leva a ela de verdade.
+    await fireEvent.press(screen.getByRole('button', { name: '+ importar' }));
+    expect(app.caminho()).toBe('/importar');
+    expect(screen.getByRole('button', { name: 'importar do link' })).toBeTruthy();
 
     app.desmontar();
   });

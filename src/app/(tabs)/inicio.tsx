@@ -13,14 +13,11 @@ import {
 } from '@/components/ui';
 import { useUsuario } from '@/features/auth/AuthContext';
 import {
-  listarExecucoesRecentes,
-  listarReceitasGuia,
-  obterResumoDoMes,
-} from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
+  useExecucoesRecentes,
+  useReceitasGuia,
+  useResumoDoMes,
+} from '@/features/execucoes/ExecucoesContext';
 import { DESTINOS } from '@/features/navegacao/destinos';
-import { useCarregamento } from '@/hooks/useCarregamento';
 import { useEmConstrucao } from '@/hooks/useEmConstrucao';
 import { color, spacing, text, touch } from '@/theme';
 import { dataPorExtenso } from '@/utils/formato';
@@ -28,24 +25,18 @@ import { dataPorExtenso } from '@/utils/formato';
 export default function TelaInicio() {
   const router = useRouter();
   const usuario = useUsuario();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
   const emConstrucao = useEmConstrucao();
   const hoje = useMemo(() => dataPorExtenso(new Date()), []);
   // Só o primeiro nome no cumprimento — "oi, Marina Salles" soa a cadastro.
   const primeiroNome = usuario.nome.split(' ')[0];
 
-  const { estado, dados, recarregar } = useCarregamento(
-    async () => ({
-      resumo: await obterResumoDoMes(dono),
-      recentes: await listarExecucoesRecentes(dono),
-      guias: await listarReceitasGuia(dono),
-    }),
-    [dono, versao],
-  );
+  // Três seleções do mesmo instantâneo, com um estado só: antes eram três
+  // varreduras da tabela inteira num único carregamento.
+  const { estado, dados: resumo, recarregar } = useResumoDoMes();
+  const { dados: recentes } = useExecucoesRecentes();
+  const guias = useReceitasGuia();
 
-  const semNada = estado === 'pronto' && dados?.recentes.length === 0;
+  const semNada = estado === 'pronto' && recentes?.length === 0;
 
   return (
     <Tela edges={['top']}>
@@ -97,11 +88,11 @@ export default function TelaInicio() {
             />
           ) : null}
 
-          {estado === 'pronto' && dados && !semNada ? (
+          {estado === 'pronto' && resumo && recentes && !semNada ? (
             <>
               <View style={estilos.resumo}>
                 <CartaoResumoMes
-                  resumo={dados.resumo}
+                  resumo={resumo}
                   onVerEvolucao={() => router.push('/evolucao')}
                 />
               </View>
@@ -110,7 +101,7 @@ export default function TelaInicio() {
                 continuar de onde parou
               </Text>
               <View style={estilos.listaRecentes}>
-                {dados.recentes.map((execucao) => (
+                {recentes.map((execucao) => (
                   <CartaoExecucao
                     key={execucao.id}
                     execucao={execucao}
@@ -138,13 +129,13 @@ export default function TelaInicio() {
         </View>
 
         {/* Sangra até a borda: cartão cortado é o que sinaliza mais conteúdo. */}
-        {estado === 'pronto' && dados && !semNada ? (
+        {estado === 'pronto' && !semNada ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={estilos.carrossel}
           >
-            {dados.guias.map((receita) => (
+            {guias.map((receita) => (
               <CartaoReceitaGuia
                 key={receita.id}
                 receita={receita}

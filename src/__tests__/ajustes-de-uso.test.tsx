@@ -7,6 +7,7 @@ import { BotaoAba } from '@/components/navegacao/BotaoAba';
 import { TAMANHO_ICONE_ABA } from '@/components/navegacao/IconeAba';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { USUARIO_EXEMPLO } from '@/features/execucoes/fixtures';
 import { shadow, touch } from '@/theme';
 
@@ -33,7 +34,9 @@ const comArea = ({ children }: { children: React.ReactNode }) => (
 const comSessao = ({ children }: { children: React.ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICAS}>
     <AuthProvider>
-      <AvisoProvider>{children}</AvisoProvider>
+      <ExecucoesProvider>
+        <AvisoProvider>{children}</AvisoProvider>
+      </ExecucoesProvider>
     </AuthProvider>
   </SafeAreaProvider>
 );

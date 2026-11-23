@@ -28,6 +28,7 @@ import TelaEvolucao from '@/app/evolucao';
 import { CabecalhoTela } from '@/components/ui';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { EXECUCOES } from '@/features/execucoes/fixtures';
 
 const comArea = ({ children }: { children: React.ReactNode }) => (
@@ -38,7 +39,9 @@ const comArea = ({ children }: { children: React.ReactNode }) => (
 const comSessao = ({ children }: { children: React.ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICAS}>
     <AuthProvider>
-      <AvisoProvider>{children}</AvisoProvider>
+      <ExecucoesProvider>
+        <AvisoProvider>{children}</AvisoProvider>
+      </ExecucoesProvider>
     </AuthProvider>
   </SafeAreaProvider>
 );

@@ -16,6 +16,8 @@ type Linha = {
   custo: number;
   nota: number;
   chips: string;
+  /** `null` nas linhas gravadas antes de a coluna existir, e nas sem foto. */
+  foto: string | null;
 };
 
 const ESQUEMA = `
@@ -35,7 +37,8 @@ const ESQUEMA = `
     custo REAL NOT NULL,
     nota REAL NOT NULL,
     chips TEXT NOT NULL,
-    criado_em INTEGER NOT NULL
+    criado_em INTEGER NOT NULL,
+    foto TEXT
   );
   CREATE INDEX IF NOT EXISTS execucoes_por_dono ON execucoes (dono, criado_em DESC);
 `;
@@ -47,7 +50,28 @@ function conexao(): SQLite.SQLiteDatabase {
   if (banco) return banco;
   banco = SQLite.openDatabaseSync(ARQUIVO_DO_BANCO);
   banco.execSync(ESQUEMA);
+  acrescentarColunasNovas(banco);
   return banco;
+}
+
+/**
+ * Acrescenta ao banco as colunas que o esquema ganhou depois de ele existir.
+ *
+ * `CREATE TABLE IF NOT EXISTS` **não altera** tabela que já está lá: num
+ * aparelho que rodou a etapa 04 ou a 05, a coluna `foto` simplesmente não
+ * apareceria, e a primeira gravação falharia — num caminho que nenhum teste
+ * pega, porque o SQL não roda em Node.
+ *
+ * Perguntar ao próprio banco quais colunas ele tem é o que torna isto
+ * idempotente, e é mais forte do que guardar um número de versão: funciona
+ * qualquer que tenha sido o caminho até o estado atual, inclusive num banco
+ * criado já com a coluna.
+ */
+function acrescentarColunasNovas(db: SQLite.SQLiteDatabase): void {
+  const existentes = db.getAllSync<{ name: string }>('PRAGMA table_info(execucoes)');
+  const tem = new Set(existentes.map((coluna) => coluna.name));
+
+  if (!tem.has('foto')) db.execSync('ALTER TABLE execucoes ADD COLUMN foto TEXT');
 }
 
 function deLinha(linha: Linha): Execucao {
@@ -62,13 +86,16 @@ function deLinha(linha: Linha): Execucao {
     custo: linha.custo,
     nota: linha.nota,
     chips: JSON.parse(linha.chips) as ChipAvaliacao[],
+    // `undefined` e não `null`: no domínio a foto é campo opcional, e quem lê
+    // não deveria precisar distinguir "sem foto" de "coluna vazia".
+    foto: linha.foto ?? undefined,
   };
 }
 
 /** As execuções de um dono, da mais recente para a mais antiga. */
 export function lerExecucoes(dono: string): Execucao[] {
   const linhas = conexao().getAllSync<Linha>(
-    `SELECT id, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips
+    `SELECT id, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips, foto
        FROM execucoes WHERE dono = ? ORDER BY criado_em DESC`,
     [dono],
   );
@@ -79,8 +106,9 @@ export function lerExecucoes(dono: string): Execucao[] {
 export function inserirExecucao(dono: string, execucao: Execucao, criadoEm: number): void {
   conexao().runSync(
     `INSERT INTO execucoes
-       (id, dono, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips, criado_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, dono, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips,
+        criado_em, foto)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       execucao.id,
       dono,
@@ -94,16 +122,19 @@ export function inserirExecucao(dono: string, execucao: Execucao, criadoEm: numb
       execucao.nota,
       JSON.stringify(execucao.chips),
       criadoEm,
+      // `undefined` não é valor que o SQLite aceite ligar a um parâmetro.
+      execucao.foto ?? null,
     ],
   );
 }
 
 // Não toca em `criado_em` nem em `prato_id`: editar não remove a execução do
-// lugar dela no histórico nem a muda de série de tentativas.
+// lugar dela no histórico nem a muda de série de tentativas. A foto entra:
+// trocá-la é justamente uma das coisas que editar a ficha permite.
 export function atualizarExecucao(dono: string, execucao: Execucao): void {
   conexao().runSync(
     `UPDATE execucoes
-        SET prato = ?, tempo = ?, custo = ?, nota = ?, chips = ?
+        SET prato = ?, tempo = ?, custo = ?, nota = ?, chips = ?, foto = ?
       WHERE id = ? AND dono = ?`,
     [
       execucao.prato,
@@ -111,6 +142,7 @@ export function atualizarExecucao(dono: string, execucao: Execucao): void {
       execucao.custo,
       execucao.nota,
       JSON.stringify(execucao.chips),
+      execucao.foto ?? null,
       execucao.id,
       dono,
     ],

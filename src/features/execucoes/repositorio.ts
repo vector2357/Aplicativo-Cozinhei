@@ -1,7 +1,17 @@
+import { notificarMudanca } from '@/features/execucoes/avisoDeMudanca';
 import { donoSemeado, inserirExecucao, registrarDono } from '@/features/execucoes/bancoLocal';
+import {
+  type Estatisticas,
+  estatisticasDe,
+  execucoesDoPratoEm,
+  historicoPorMesDe,
+  pratosDe,
+  recentesDe,
+  resumoDoMesDe,
+} from '@/features/execucoes/derivacoes';
 import { EXECUCOES, INSIGHT_DO_MES, RECEITAS_GUIA } from '@/features/execucoes/fixtures';
 import { fonte } from '@/features/execucoes/fonteDeDados';
-import { notificarMudanca } from '@/features/execucoes/versaoDosDados';
+import { apagarFoto } from '@/services/camera';
 import { modoConectado } from '@/services/supabase';
 import type {
   ChipAvaliacao,
@@ -23,9 +33,6 @@ import {
 /** Quem é o dono das linhas: o e-mail do usuário autenticado, normalizado. */
 export type DonoDosDados = string;
 
-/** Quantas execuções o bloco "continuar de onde parou" mostra. */
-const QUANTOS_RECENTES = 2;
-
 export const donoDe = (usuario: Usuario): DonoDosDados => usuario.email.trim().toLowerCase();
 
 // Duas execuções gravadas no mesmo milissegundo empatariam no `ORDER BY`, e o
@@ -37,6 +44,17 @@ function proximoCriadoEm(): number {
   ultimoCriadoEm = Math.max(Date.now(), ultimoCriadoEm + 1);
   return ultimoCriadoEm;
 }
+
+/**
+ * Se este dono carrega o conjunto de exemplo. Ele só existe no modo local — no
+ * servidor uma conta é real, e inventar 21 execuções nela seria mentir.
+ *
+ * Duas coisas dependem desta mesma resposta: a frase escrita do insight do mês
+ * e as receitas-guia. As duas acompanham a semente, e nenhuma tem fluxo de
+ * criação ainda.
+ */
+const comConjuntoDeExemplo = (dono: DonoDosDados): boolean =>
+  !modoConectado() && Boolean(donoSemeado(dono));
 
 /**
  * Prepara o banco para um dono que entra pela primeira vez. Chamada pelo
@@ -73,6 +91,29 @@ async function todas(dono: DonoDosDados): Promise<Execucao[]> {
   return fonte().lerExecucoes(dono);
 }
 
+/**
+ * O que não se deriva das execuções e muda com o dono, não com os dados.
+ *
+ * Existe porque as duas pontas são perguntas de banco, e o estado global precisa
+ * delas uma vez por carga — não uma vez por tela que as consome.
+ */
+export type ContextoDoDono = {
+  /** A frase escrita do insight do mês, ou `null` quando ela sai dos dados. */
+  insightEscrito: ResumoMes['insight'] | null;
+  receitasGuia: ReceitaGuia[];
+};
+
+export async function obterContextoDoDono(dono: DonoDosDados): Promise<ContextoDoDono> {
+  const comExemplo = comConjuntoDeExemplo(dono);
+
+  return {
+    insightEscrito: comExemplo ? INSIGHT_DO_MES : null,
+    // Importar receita-guia é de etapa posterior, e sem fluxo de criação uma
+    // tabela própria seria peso morto: só o conjunto de exemplo as tem.
+    receitasGuia: comExemplo ? RECEITAS_GUIA : [],
+  };
+}
+
 /** Uma execução pelo id. `null` quando não existe — o id vem da rota. */
 export async function buscarExecucao(id: string, dono: DonoDosDados): Promise<Execucao | null> {
   return (await todas(dono)).find((execucao) => execucao.id === id) ?? null;
@@ -85,53 +126,16 @@ export async function listarExecucoes(dono: DonoDosDados): Promise<Execucao[]> {
 
 /** As últimas execuções, para "continuar de onde parou". */
 export async function listarExecucoesRecentes(dono: DonoDosDados): Promise<Execucao[]> {
-  return (await todas(dono)).slice(0, QUANTOS_RECENTES);
+  return recentesDe(await todas(dono));
 }
 
 /** O histórico agrupado por mês, do mais recente ao mais antigo. */
 export async function listarHistoricoPorMes(dono: DonoDosDados): Promise<MesDeExecucoes[]> {
-  const execucoes = await todas(dono);
-  const meses: MesDeExecucoes[] = [];
-
-  for (const execucao of execucoes) {
-    const atual = meses[meses.length - 1];
-    // Já vêm em ordem inversa: mês novo só começa quando o anterior termina.
-    if (atual && atual.rotulo === execucao.mes) atual.execucoes.push(execucao);
-    else meses.push({ rotulo: execucao.mes, execucoes: [execucao] });
-  }
-
-  return meses;
+  return historicoPorMesDe(await todas(dono));
 }
 
-// Derivados das execuções: guardar deixaria a contagem descolar do histórico.
 export async function listarPratos(dono: DonoDosDados): Promise<Prato[]> {
-  const execucoes = await todas(dono);
-  const porPrato = new Map<string, Execucao[]>();
-
-  for (const execucao of execucoes) {
-    const lista = porPrato.get(execucao.pratoId);
-    if (lista) lista.push(execucao);
-    else porPrato.set(execucao.pratoId, [execucao]);
-  }
-
-  const pratos: Prato[] = [];
-  for (const [id, daquelePrato] of porPrato) {
-    // Vêm da mais recente para a mais antiga; a evolução é o contrário.
-    const cronologicas = [...daquelePrato].reverse();
-    const notas = cronologicas.map((execucao) => execucao.nota);
-
-    pratos.push({
-      id,
-      nome: daquelePrato[0].prato,
-      tentativas: daquelePrato.length,
-      notaMedia: notas.reduce((soma, nota) => soma + nota, 0) / notas.length,
-      evolucao: notas,
-      ultimaVez: daquelePrato[0].data,
-      defeitoRecorrente: defeitoQueMaisVolta(daquelePrato),
-    });
-  }
-
-  return pratos.sort((a, b) => b.tentativas - a.tentativas);
+  return pratosDe(await todas(dono));
 }
 
 /** Um prato pelo id, com a tira de evolução montada. `null` se não existir. */
@@ -145,50 +149,22 @@ export async function listarExecucoesDoPrato(
   pratoId: string,
   dono: DonoDosDados,
 ): Promise<Execucao[]> {
-  return (await todas(dono)).filter((execucao) => execucao.pratoId === pratoId);
+  return execucoesDoPratoEm(await todas(dono), pratoId);
 }
 
 /** As receitas-guia importadas pelo usuário. */
 export async function listarReceitasGuia(dono: DonoDosDados): Promise<ReceitaGuia[]> {
-  // Importar receita-guia é de etapa posterior, e sem fluxo de criação uma
-  // tabela própria seria peso morto: só o conjunto de exemplo as tem — e ele
-  // só existe no modo local, junto com a semente.
-  if (modoConectado()) return [];
-  return donoSemeado(dono) ? RECEITAS_GUIA : [];
+  return (await obterContextoDoDono(dono)).receitasGuia;
 }
 
-// Os números são contados, nunca escritos. Só a frase vem de fora.
 export async function obterResumoDoMes(dono: DonoDosDados): Promise<ResumoMes> {
   const execucoes = await todas(dono);
-  // O mês corrente é o da execução mais recente — as linhas já vêm em ordem.
-  const mesCorrente = execucoes[0]?.mes ?? '';
-  const doMes = execucoes.filter((execucao) => execucao.mes === mesCorrente);
-  const soma = doMes.reduce((total, execucao) => total + execucao.nota, 0);
-
-  return {
-    periodo: mesCorrente ? `${mesCorrente.split(' de ')[0]} até aqui` : 'este mês',
-    execucoes: doMes.length,
-    notaMedia: doMes.length ? soma / doMes.length : 0,
-    insight: insightDoMes(dono, doMes),
-  };
+  const { insightEscrito } = await obterContextoDoDono(dono);
+  return resumoDoMesDe(execucoes, insightEscrito);
 }
 
-// Sem `tempoTotal`: somar "1h05" pede um campo em minutos que só vem com o banco.
-export async function obterEstatisticas(dono: DonoDosDados): Promise<{
-  execucoes: number;
-  pratos: number;
-  notaMedia: number;
-  custoTotal: number;
-}> {
-  const execucoes = await todas(dono);
-  const soma = execucoes.reduce((total, execucao) => total + execucao.nota, 0);
-
-  return {
-    execucoes: execucoes.length,
-    pratos: new Set(execucoes.map((execucao) => execucao.pratoId)).size,
-    notaMedia: execucoes.length ? soma / execucoes.length : 0,
-    custoTotal: execucoes.reduce((total, execucao) => total + execucao.custo, 0),
-  };
+export async function obterEstatisticas(dono: DonoDosDados): Promise<Estatisticas> {
+  return estatisticasDe(await todas(dono));
 }
 
 /** Cria uma execução a partir do rascunho da ficha, e devolve o que gravou. */
@@ -216,6 +192,7 @@ export async function criarExecucao(
     custo: rascunho.custo,
     nota: rascunho.nota,
     chips: chipsDe(rascunho),
+    foto: rascunho.foto,
   };
 
   await fonte().inserirExecucao(dono, execucao, proximoCriadoEm());
@@ -242,16 +219,29 @@ export async function atualizarExecucao(
     custo: rascunho.custo,
     nota: rascunho.nota,
     chips: chipsDe(rascunho),
+    foto: rascunho.foto,
   };
 
   await fonte().atualizarExecucao(dono, execucao);
+
+  // A foto antiga sai do disco quando deixa de ser a da execução. Sem isto cada
+  // troca deixaria um arquivo órfão que o usuário não tem como achar nem apagar.
+  // A comparação é o que protege a edição que não mexeu na foto: ali o rascunho
+  // traz o mesmo endereço, e nada é apagado.
+  if (atual.foto && atual.foto !== rascunho.foto) await apagarFoto(atual.foto);
+
   notificarMudanca();
   return execucao;
 }
 
 /** Apaga a execução. Id desconhecido não é erro: a lista já não o tem. */
 export async function removerExecucao(dono: DonoDosDados, id: string): Promise<void> {
+  // Lida antes de apagar: depois não há de onde descobrir qual arquivo era dela.
+  const execucao = await buscarExecucao(id, dono);
+
   await fonte().apagarExecucao(dono, id);
+  if (execucao?.foto) await apagarFoto(execucao.foto);
+
   notificarMudanca();
 }
 
@@ -276,41 +266,4 @@ function chipsDe(rascunho: Pick<RascunhoExecucao, 'qualidade' | 'defeito'>): Chi
   return chips;
 }
 
-// A frase do conjunto de exemplo é escrita; a de um histórico real é derivada
-// do defeito que mais volta. Quem interpreta o fato é a etapa da análise — aqui
-// ele já sai pronto dos dados, como manda a regra de produto.
-function insightDoMes(dono: DonoDosDados, doMes: Execucao[]): ResumoMes['insight'] {
-  // A frase escrita acompanha o conjunto de exemplo, que só existe no modo
-  // local. Conta de servidor é conta real: a frase sai dos dados dela.
-  if (!modoConectado() && donoSemeado(dono)) return INSIGHT_DO_MES;
-
-  const defeito = defeitoQueMaisVolta(doMes);
-  if (!defeito) {
-    return { antes: 'ainda não há um defeito que se repita neste mês.', destaque: '', depois: '' };
-  }
-
-  return { antes: 'o defeito que mais volta neste mês é ', destaque: defeito, depois: '.' };
-}
-
-/** O defeito que mais aparece num conjunto de execuções, se algum repetir. */
-function defeitoQueMaisVolta(execucoes: Execucao[]): string | undefined {
-  const contagem = new Map<string, number>();
-
-  for (const execucao of execucoes) {
-    for (const chip of execucao.chips) {
-      if (chip.tipo !== 'defeito') continue;
-      contagem.set(chip.texto, (contagem.get(chip.texto) ?? 0) + 1);
-    }
-  }
-
-  let campeao: string | undefined;
-  let vezes = 1; // aparecer uma vez só não é recorrência
-  for (const [texto, quantas] of contagem) {
-    if (quantas > vezes) {
-      campeao = texto;
-      vezes = quantas;
-    }
-  }
-
-  return campeao;
-}
+export type { Estatisticas };

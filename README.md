@@ -13,7 +13,9 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 - **Backend:** Supabase (PostgreSQL + Auth), com Edge Functions previstas para o módulo de IA
 - **Banco de dados:** PostgreSQL (Supabase), com pgvector para busca semântica
 - **Autenticação:** Supabase Auth
-- **Armazenamento de mídia:** Supabase Storage
+- **Recursos do dispositivo:** câmera (`expo-image-picker`) e sistema de arquivos (`expo-file-system`)
+- **Gerenciamento de estado:** React Context sobre um store com `useSyncExternalStore`, sem biblioteca externa
+- **Armazenamento de mídia:** Supabase Storage previsto; nesta etapa a foto fica no diretório de documentos do aparelho
 - **Armazenamento local:** SQLite (expo-sqlite) e AsyncStorage
 - **APIs externas:** leitura de páginas de receita por HTTP (JSON-LD do schema.org, com o Jina Reader como leitor de apoio); API de LLM e de transcrição de áudio previstas para o módulo de IA
 
@@ -23,8 +25,11 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 > RLS. Sem credenciais configuradas, a aplicação executa em **modo local**,
 > contra o SQLite do aparelho. Desde a etapa 06 há **integração com serviço
 > externo**: a importação de receita-guia lê a página de um link por HTTP. O
-> armazenamento de mídia, a busca semântica e as Edge Functions do módulo de IA
-> seguem previstos para as próximas etapas.
+> armazenamento de mídia na nuvem, a busca semântica e as Edge Functions do
+> módulo de IA seguem previstos para as próximas etapas. Desde a etapa 07 há
+> **estado global** — as execuções do dono vivem num store só, consumido por oito
+> telas — e **uso de recurso nativo**: a câmera, para fotografar o prato na ficha
+> de execução.
 
 ## Estado do projeto
 
@@ -36,6 +41,7 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 | 04 — Persistência local de dados | concluída | [`docs/etapa-04.md`](docs/etapa-04.md) |
 | 05 — Primeira versão funcional com backend | concluída | [`docs/etapa-05.md`](docs/etapa-05.md) |
 | 06 — Integração com API ou serviço externo | concluída | [`docs/etapa-06.md`](docs/etapa-06.md) |
+| 07 — Estado global e recursos do dispositivo | concluída | [`docs/etapa-07.md`](docs/etapa-07.md) |
 
 ### Telas implementadas
 
@@ -77,6 +83,17 @@ os quatro estados — carregando, sucesso, erro e ausência de dados — e o end
 colado passa por um portão que recusa o que não é página pública da web. Os
 detalhes, incluindo o formato dos dados trocados, estão em
 [`docs/etapa-06.md`](docs/etapa-06.md).
+
+Desde a etapa 07 o dado de domínio é **estado global**: as execuções do dono
+vivem num store único, e as oito telas que dependem delas passaram a consumir
+seletores em vez de cada uma reler a tabela por conta própria — o que faz uma
+execução salva na ficha aparecer no histórico, nos pratos, no perfil e no cartão
+do mês sem recarregar o aplicativo. A mesma etapa integrou o primeiro **recurso
+nativo**: a câmera. A foto do prato é tirada na ficha, aparece no detalhe da
+execução e como miniatura nas listas, e nunca impede o registro — permissão
+negada, câmera ausente ou captura cancelada seguem com a execução salvável. Os
+detalhes, incluindo as permissões e os seis caminhos de falha, estão em
+[`docs/etapa-07.md`](docs/etapa-07.md).
 
 A aplicação funciona nos dois modos, por decisão de projeto: **conectado**
 quando há credenciais em `.env`, e **local** quando não há — e aí tudo responde
@@ -120,7 +137,7 @@ npm run web       # navegador
 
 ```bash
 npm run typecheck                   # TypeScript, modo estrito
-npm test                            # 538 testes automatizados, em 25 suítes
+npm test                            # 589 testes automatizados, em 28 suítes
 npx expo export --platform android  # pega erro de resolução de módulo
 ```
 
@@ -135,7 +152,7 @@ src/
 ├── app/            # rotas (Expo Router)
 ├── components/     # ui/ · execucao/ · navegacao/ · auth/
 ├── features/       # regras de negócio: auth/ · execucoes/ · receitas/ · aviso/ · navegacao/
-├── services/       # o cliente do backend e o leitor de páginas
+├── services/       # o cliente do backend, o leitor de páginas e a câmera
 ├── hooks/          # carregamento, teclado, foco, movimento, layout
 ├── theme/          # cor, tipografia, espaçamento
 ├── types/          # tipos do domínio
@@ -154,3 +171,4 @@ supabase/
 - Relatório da etapa 04: [`docs/etapa-04.md`](docs/etapa-04.md)
 - Relatório da etapa 05: [`docs/etapa-05.md`](docs/etapa-05.md)
 - Relatório da etapa 06: [`docs/etapa-06.md`](docs/etapa-06.md)
+- Relatório da etapa 07: [`docs/etapa-07.md`](docs/etapa-07.md)

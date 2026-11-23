@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { lerSessao, limparSessao, salvarSessao } from '@/features/auth/sessaoArmazenada';
 import { USUARIO_EXEMPLO } from '@/features/execucoes/fixtures';
 
@@ -17,7 +18,9 @@ const METRICAS = {
 const comProvedores = ({ children }: { children: React.ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICAS}>
     <AuthProvider>
-      <AvisoProvider>{children}</AvisoProvider>
+      <ExecucoesProvider>
+        <AvisoProvider>{children}</AvisoProvider>
+      </ExecucoesProvider>
     </AuthProvider>
   </SafeAreaProvider>
 );

@@ -3,6 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { EXECUCOES_RECENTES } from '@/features/execucoes/fixtures';
 import { DESTINOS } from '@/features/navegacao/destinos';
 
@@ -35,7 +36,9 @@ import TelaEntrar from '@/app/index';
 const comSessao = ({ children }: { children: React.ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICAS}>
     <AuthProvider>
-      <AvisoProvider>{children}</AvisoProvider>
+      <ExecucoesProvider>
+        <AvisoProvider>{children}</AvisoProvider>
+      </ExecucoesProvider>
     </AuthProvider>
   </SafeAreaProvider>
 );

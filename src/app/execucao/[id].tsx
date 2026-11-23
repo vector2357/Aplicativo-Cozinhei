@@ -2,38 +2,30 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { FotoDaExecucao } from '@/components/execucao';
 import {
   Botao,
   CabecalhoTela,
   Chip,
   EstadoErro,
   Estrelas,
-  MidiaPlaceholder,
   SheetConfirmar,
   SkeletonFicha,
   Tela,
 } from '@/components/ui';
 import { useAviso } from '@/features/aviso/AvisoContext';
-import { buscarExecucao, removerExecucao } from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
-import { useCarregamento } from '@/hooks/useCarregamento';
+import { useExecucao, useMutacoes } from '@/features/execucoes/ExecucoesContext';
 import { color, radius, spacing, text } from '@/theme';
 import { formatarMoeda, formatarNota } from '@/utils/formato';
 
 export default function TelaExecucao() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
   const aviso = useAviso();
+  const { remover } = useMutacoes();
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
 
-  const { estado, dados: execucao, recarregar } = useCarregamento(
-    () => buscarExecucao(id, dono),
-    [id, dono, versao],
-  );
+  const { estado, dados: execucao, recarregar } = useExecucao(id);
 
   const naoEncontrada = estado === 'pronto' && !execucao;
 
@@ -108,7 +100,13 @@ export default function TelaExecucao() {
             </View>
           </View>
 
-          <MidiaPlaceholder altura={180} raio={radius.card} style={estilos.foto} />
+          <FotoDaExecucao
+            foto={execucao.foto}
+            altura={180}
+            raio={radius.card}
+            prato={execucao.prato}
+            style={estilos.foto}
+          />
 
           <View style={estilos.medidas}>
             <Medida rotulo="tempo" valor={execucao.tempo} />
@@ -165,7 +163,7 @@ export default function TelaExecucao() {
         rotuloConfirmar="remover"
         onConfirmar={async () => {
           try {
-            await removerExecucao(dono, id);
+            await remover(id);
           } catch {
             // Fechar o sheet antes de ter certeza deixaria a falha invisível:
             // a ficha continuaria na lista sem ninguém dizer por quê.

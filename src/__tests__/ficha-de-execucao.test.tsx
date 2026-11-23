@@ -3,6 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { USUARIO_EXEMPLO } from '@/features/execucoes/fixtures';
 import * as bancoLocal from '@/features/execucoes/bancoLocal';
 import {
@@ -43,7 +44,9 @@ import TelaFicha from '@/app/execucao/ficha';
 const comSessao = ({ children }: { children: React.ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICAS}>
     <AuthProvider>
-      <AvisoProvider>{children}</AvisoProvider>
+      <ExecucoesProvider>
+        <AvisoProvider>{children}</AvisoProvider>
+      </ExecucoesProvider>
     </AuthProvider>
   </SafeAreaProvider>
 );
@@ -242,8 +245,11 @@ describe('ficha em edição', () => {
     expect(await screen.findByText('ficha atualizada')).toBeTruthy();
   });
 
-  /** O repositório devolve null sem lançar: o `catch` não pegaria isso. */
-  it('salvar o que foi removido no meio da edição não anuncia sucesso', async () => {
+  /**
+   * A remoção avisa o estado global, e a ficha aberta o observa: ela descobre
+   * sozinha, sem o usuário precisar tentar salvar para receber a notícia.
+   */
+  it('remover em outra tela chega à ficha aberta, sem esperar o salvar', async () => {
     const criada = await criarExecucao(DONO, {
       prato: 'Torta capixaba',
       tempoMinutos: 90,
@@ -257,6 +263,35 @@ describe('ficha em edição', () => {
 
     // Sai do banco enquanto a ficha está aberta.
     await removerExecucao(DONO, criada.id);
+
+    expect(await screen.findByText('não encontrei esta execução')).toBeTruthy();
+    // O formulário sai junto: não há o que salvar numa ficha que não existe.
+    expect(screen.queryByRole('button', { name: 'salvar alterações' })).toBeNull();
+    expect(screen.queryByText('ficha atualizada')).toBeNull();
+    expect(mockVoltar).not.toHaveBeenCalled();
+  });
+
+  /**
+   * O caminho que o estado global não cobre: a linha desaparece **sem** aviso
+   * local, que é o que acontece no modo conectado quando outro aparelho a
+   * remove. Aqui a descoberta é no salvar, e `atualizarExecucao` devolve null
+   * sem lançar — o `catch` não pegaria isso.
+   */
+  it('salvar o que sumiu sem aviso não anuncia sucesso', async () => {
+    const criada = await criarExecucao(DONO, {
+      prato: 'Moqueca de banana',
+      tempoMinutos: 90,
+      custo: 60,
+      nota: 4,
+    });
+    mockParametrosDaRota = { id: criada.id };
+
+    await render(<TelaFicha />, { wrapper: comSessao });
+    await screen.findByRole('header', { name: 'editar execução' });
+
+    // Direto na camada de acesso, de propósito: pelo repositório haveria aviso,
+    // e o estado global recarregaria antes de o usuário chegar ao botão.
+    bancoLocal.apagarExecucao(DONO, criada.id);
 
     await fireEvent.press(screen.getByRole('button', { name: 'salvar alterações' }));
 

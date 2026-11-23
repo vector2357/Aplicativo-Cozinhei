@@ -23,6 +23,11 @@ export type Execucao = {
   /** Nota de 0 a 5. */
   nota: number;
   chips: ChipAvaliacao[];
+  /**
+   * Endereço local da foto do prato, no diretório de documentos do aplicativo.
+   * Ausente quando não se tirou nenhuma — a foto nunca foi obrigatória.
+   */
+  foto?: string;
 };
 
 /**
@@ -38,6 +43,8 @@ export type RascunhoExecucao = {
   qualidade?: string;
   /** Vira um chip de defeito, quando preenchido. */
   defeito?: string;
+  /** O endereço que a câmera devolveu, quando o usuário tirou uma foto. */
+  foto?: string;
 };
 
 /** Um prato: o agrupador de execuções da mesma receita. */

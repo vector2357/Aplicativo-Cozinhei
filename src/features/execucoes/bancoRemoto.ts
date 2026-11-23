@@ -4,7 +4,7 @@ import type { ChipAvaliacao, Execucao } from '@/types/dominio';
 const TABELA = 'execucoes';
 
 /** As colunas lidas, na ordem do tipo do domínio. `usuario_id` nunca sai daqui. */
-const COLUNAS = 'id, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips';
+const COLUNAS = 'id, prato_id, prato, mes, tentativa, data, tempo, custo, nota, chips, foto';
 
 /** Como uma execução chega do PostgREST: `chips` já desserializado, de `jsonb`. */
 type Linha = {
@@ -18,6 +18,8 @@ type Linha = {
   custo: number | string;
   nota: number | string;
   chips: ChipAvaliacao[] | string;
+  /** `null` nas linhas gravadas antes de a coluna existir, e nas sem foto. */
+  foto: string | null;
 };
 
 function deLinha(linha: Linha): Execucao {
@@ -35,6 +37,10 @@ function deLinha(linha: Linha): Execucao {
     custo: Number(linha.custo),
     nota: Number(linha.nota),
     chips: typeof linha.chips === 'string' ? (JSON.parse(linha.chips) as ChipAvaliacao[]) : linha.chips,
+    // O endereço é do aparelho que tirou a foto, e não de um armazenamento
+    // compartilhado: noutro aparelho ele não aponta para nada. Ver a limitação
+    // declarada em `docs/etapa-07.md`.
+    foto: linha.foto ?? undefined,
   };
 }
 
@@ -84,13 +90,14 @@ export async function inserirExecucao(
       nota: execucao.nota,
       chips: execucao.chips,
       criado_em: criadoEm,
+      foto: execucao.foto ?? null,
     });
 
   erroSeHouver(error, 'a gravação da execução');
 }
 
-// As mesmas cinco colunas do `UPDATE` local, e pela mesma razão: editar não
-// muda a execução de série de tentativas nem o lugar dela no histórico.
+// As mesmas colunas do `UPDATE` local, e pela mesma razão: editar não muda a
+// execução de série de tentativas nem o lugar dela no histórico.
 export async function atualizarExecucao(_dono: string, execucao: Execucao): Promise<void> {
   const { error } = await supabase()
     .from(TABELA)
@@ -100,6 +107,7 @@ export async function atualizarExecucao(_dono: string, execucao: Execucao): Prom
       custo: execucao.custo,
       nota: execucao.nota,
       chips: execucao.chips,
+      foto: execucao.foto ?? null,
     })
     .eq('id', execucao.id);
 

@@ -9,29 +9,15 @@ import {
   SkeletonFicha,
   Tela,
 } from '@/components/ui';
-import { buscarPrato, listarExecucoesDoPrato } from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
-import { useCarregamento } from '@/hooks/useCarregamento';
+import { useExecucoesDoPrato, usePrato } from '@/features/execucoes/ExecucoesContext';
 import { color, radius, spacing, text } from '@/theme';
 import { formatarNota } from '@/utils/formato';
 
 export default function TelaPrato() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
-
-  const { estado, dados, recarregar } = useCarregamento(
-    async () => ({
-      prato: await buscarPrato(id, dono),
-      execucoes: await listarExecucoesDoPrato(id, dono),
-    }),
-    [id, dono, versao],
-  );
-
-  const prato = dados?.prato ?? null;
+  const { estado, dados: prato, recarregar } = usePrato(id);
+  const { dados: execucoesDoPrato } = useExecucoesDoPrato(id);
   // Id inexistente é entrada externa — deep link velho —, não defeito.
   const naoEncontrado = estado === 'pronto' && !prato;
 
@@ -61,7 +47,7 @@ export default function TelaPrato() {
         />
       ) : null}
 
-      {estado === 'pronto' && prato && dados ? (
+      {estado === 'pronto' && prato && execucoesDoPrato ? (
         <ScrollView contentContainerStyle={estilos.rolagem} showsVerticalScrollIndicator={false}>
           {/* O painel responde "estou melhorando?" antes de qualquer lista. */}
           <View
@@ -117,7 +103,7 @@ export default function TelaPrato() {
               todas as tentativas
             </Text>
             <View style={estilos.lista}>
-              {dados.execucoes.map((execucao) => (
+              {execucoesDoPrato.map((execucao) => (
                 <CartaoExecucao
                   key={execucao.id}
                   execucao={execucao}

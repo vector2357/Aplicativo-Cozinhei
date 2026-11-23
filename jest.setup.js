@@ -32,6 +32,12 @@ beforeAll(async () => {
 // teste. Sem limpar, um teste que entra na conta deixa a sessão gravada e o
 // seguinte abre o app já logado — que é o comportamento certo do app e o
 // isolamento errado do teste.
+//
+// O estado global das execuções é da mesma natureza: ele é um módulo, e o
+// instantâneo sobrevive à desmontagem da árvore. Sem esquecê-lo, uma tela
+// montada no teste seguinte nasceria com os dados do anterior em vez de passar
+// pelo estado de carregamento.
 beforeEach(async () => {
   await require('@react-native-async-storage/async-storage').clear();
+  require('@/features/execucoes/estadoDasExecucoes').esquecerTudo();
 });

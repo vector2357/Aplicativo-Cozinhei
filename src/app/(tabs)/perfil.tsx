@@ -12,11 +12,8 @@ import {
 } from '@/components/ui';
 import { useAuth, useUsuario } from '@/features/auth/AuthContext';
 import { useAviso } from '@/features/aviso/AvisoContext';
-import { obterEstatisticas } from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
+import { useEstatisticas } from '@/features/execucoes/ExecucoesContext';
 import { DESTINOS } from '@/features/navegacao/destinos';
-import { useCarregamento } from '@/hooks/useCarregamento';
 import { useEmConstrucao } from '@/hooks/useEmConstrucao';
 import { color, radius, spacing, text } from '@/theme';
 import { formatarMoeda, formatarNota } from '@/utils/formato';
@@ -26,15 +23,8 @@ export default function TelaPerfil() {
   const usuario = useUsuario();
   const { sair } = useAuth();
   const aviso = useAviso();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
   const emConstrucao = useEmConstrucao();
-
-  const { estado, dados, recarregar } = useCarregamento(
-    () => obterEstatisticas(dono),
-    [dono, versao],
-  );
+  const { estado, dados, recarregar } = useEstatisticas();
 
   function encerrarSessao() {
     sair();

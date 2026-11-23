@@ -90,14 +90,17 @@ describe('bancoRemoto — as quatro operações contra o servidor', () => {
     expect(Object.keys(insercao!.carga!)).not.toContain('dono');
   });
 
-  it('altera só as cinco colunas que a edição permite', async () => {
+  it('altera só as colunas que a edição permite', async () => {
     await bancoRemoto.inserirExecucao('x', EXECUCAO, 1000);
     await bancoRemoto.atualizarExecucao('x', { ...EXECUCAO, nota: 5, prato: 'Pão de queijo' });
 
     const alteracao = falso.chamadasFeitas().find((c) => c.operacao === 'update');
+    // A lista exata, e não um `toContain`: o que o teste guarda é o que NÃO
+    // está aqui — `criado_em` e `prato_id`. `foto` entrou na etapa 07.
     expect(Object.keys(alteracao!.carga!).sort()).toEqual([
       'chips',
       'custo',
+      'foto',
       'nota',
       'prato',
       'tempo',

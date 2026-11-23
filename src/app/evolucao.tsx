@@ -10,29 +10,19 @@ import {
   SkeletonFicha,
   Tela,
 } from '@/components/ui';
-import { listarPratos, obterEstatisticas } from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
-import { useCarregamento } from '@/hooks/useCarregamento';
+import { useEstatisticas, usePratos } from '@/features/execucoes/ExecucoesContext';
 import { color, radius, spacing, text } from '@/theme';
 import { formatarMoeda, formatarNota } from '@/utils/formato';
 
 export default function TelaEvolucao() {
   const router = useRouter();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
+  // As duas seleções vêm do mesmo instantâneo, e o cálculo é compartilhado com
+  // as abas de pratos e de perfil — não é uma segunda leitura do banco.
+  const { estado, dados: pratos, recarregar } = usePratos();
+  const { dados: estatisticas } = useEstatisticas();
 
-  const { estado, dados, recarregar } = useCarregamento(
-    async () => ({
-      pratos: await listarPratos(dono),
-      estatisticas: await obterEstatisticas(dono),
-    }),
-    [dono, versao],
-  );
-
-  const comEvolucao = (dados?.pratos ?? []).filter((prato) => prato.tentativas > 1);
-  const semDados = estado === 'pronto' && (dados?.estatisticas.execucoes ?? 0) === 0;
+  const comEvolucao = (pratos ?? []).filter((prato) => prato.tentativas > 1);
+  const semDados = estado === 'pronto' && (estatisticas?.execucoes ?? 0) === 0;
 
   return (
     <Tela edges={['top']}>
@@ -60,19 +50,19 @@ export default function TelaEvolucao() {
         />
       ) : null}
 
-      {estado === 'pronto' && dados && !semDados ? (
+      {estado === 'pronto' && pratos && estatisticas && !semDados ? (
         <ScrollView contentContainerStyle={estilos.rolagem} showsVerticalScrollIndicator={false}>
           <View style={estilos.painel}>
             <View style={estilos.numeros}>
-              <Metrica valor={String(dados.estatisticas.execucoes)} rotulo="execuções" />
+              <Metrica valor={String(estatisticas.execucoes)} rotulo="execuções" />
               <View style={estilos.separador} />
-              <Metrica valor={formatarNota(dados.estatisticas.notaMedia)} rotulo="nota média" />
+              <Metrica valor={formatarNota(estatisticas.notaMedia)} rotulo="nota média" />
               <View style={estilos.separador} />
-              <Metrica valor={String(dados.estatisticas.pratos)} rotulo="pratos" />
+              <Metrica valor={String(estatisticas.pratos)} rotulo="pratos" />
             </View>
 
             <Text style={[text.dataMeta, estilos.gasto]}>
-              {formatarMoeda(dados.estatisticas.custoTotal)} em ingredientes, desde a primeira ficha
+              {formatarMoeda(estatisticas.custoTotal)} em ingredientes, desde a primeira ficha
             </Text>
           </View>
 
@@ -122,13 +112,13 @@ export default function TelaEvolucao() {
             </View>
           )}
 
-          {(dados.pratos.some((prato) => prato.defeitoRecorrente)) ? (
+          {(pratos.some((prato) => prato.defeitoRecorrente)) ? (
             <View style={estilos.bloco}>
               <Text style={[text.overline, estilos.rotulo]} accessibilityRole="header">
                 os defeitos que mais voltam
               </Text>
               <View style={estilos.chips}>
-                {dados.pratos
+                {pratos
                   .filter((prato) => prato.defeitoRecorrente)
                   .map((prato) => (
                     <Chip

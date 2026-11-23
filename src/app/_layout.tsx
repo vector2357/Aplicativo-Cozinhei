@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { AvisoProvider } from '@/features/aviso/AvisoContext';
+import { ExecucoesProvider } from '@/features/execucoes/ExecucoesContext';
 import { color, fontAssets } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -20,10 +21,14 @@ export default function LayoutRaiz() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          {/* Fora do Stack, para o aviso sobreviver à troca de tela. */}
-          <AvisoProvider>
-            <Rotas fontesProntas={fontesProntas || Boolean(erroFontes)} />
-          </AvisoProvider>
+          {/* Dentro do Auth, porque as linhas são por dono; fora do portão da
+              splash, porque esperar o banco atrasaria a abertura do app. */}
+          <ExecucoesProvider>
+            {/* Fora do Stack, para o aviso sobreviver à troca de tela. */}
+            <AvisoProvider>
+              <Rotas fontesProntas={fontesProntas || Boolean(erroFontes)} />
+            </AvisoProvider>
+          </ExecucoesProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

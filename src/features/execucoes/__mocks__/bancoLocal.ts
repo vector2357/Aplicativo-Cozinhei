@@ -21,7 +21,7 @@ export function atualizarExecucao(dono: string, execucao: Execucao): void {
     (linha) => linha.dono === dono && linha.execucao.id === execucao.id,
   );
   if (!guardada) return;
-  // Espelha o UPDATE do banco: as cinco colunas que ele mexe, e só elas.
+  // Espelha o UPDATE do banco: as colunas que ele mexe, e só elas.
   guardada.execucao = {
     ...guardada.execucao,
     prato: execucao.prato,
@@ -29,6 +29,7 @@ export function atualizarExecucao(dono: string, execucao: Execucao): void {
     custo: execucao.custo,
     nota: execucao.nota,
     chips: [...execucao.chips],
+    foto: execucao.foto,
   };
 }
 

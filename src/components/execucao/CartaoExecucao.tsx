@@ -1,6 +1,7 @@
 import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Chip, Estrelas, MidiaPlaceholder } from '@/components/ui';
+import { FotoDaExecucao } from './FotoDaExecucao';
+import { Chip, Estrelas } from '@/components/ui';
 import { color, escalaDeFonte, interacao, radius, spacing, text } from '@/theme';
 import type { Execucao } from '@/types/dominio';
 import { formatarMoeda, formatarNota } from '@/utils/formato';
@@ -65,7 +66,8 @@ export function CartaoExecucao({ execucao, onPress, variante = 'resumo' }: Props
 
       {/* Com a fonte ampliada a miniatura sai, e o nome do prato ganha ~52pt. */}
       {escalaDoSistema > 1 && ficha ? null : (
-        <MidiaPlaceholder
+        <FotoDaExecucao
+          foto={execucao.foto}
           largura={ficha ? 52 : 56}
           altura={ficha ? 52 : 56}
           raio={ficha ? 9 : 10}

@@ -10,22 +10,12 @@ import {
   SkeletonFicha,
   Tela,
 } from '@/components/ui';
-import { listarPratos } from '@/features/execucoes/repositorio';
-import { useDonoDosDados } from '@/features/execucoes/useDonoDosDados';
-import { useVersaoDosDados } from '@/features/execucoes/versaoDosDados';
-import { useCarregamento } from '@/hooks/useCarregamento';
+import { usePratos } from '@/features/execucoes/ExecucoesContext';
 import { spacing, text } from '@/theme';
 
 export default function TelaPratos() {
   const router = useRouter();
-  const dono = useDonoDosDados();
-  // Nas dependências da busca, faz a tela reler depois de uma mutação.
-  const versao = useVersaoDosDados();
-
-  const { estado, dados, recarregar } = useCarregamento(
-    () => listarPratos(dono),
-    [dono, versao],
-  );
+  const { estado, dados, recarregar } = usePratos();
 
   // Repetir é o que o app acompanha, então vem primeiro.
   const { repetindo, primeiraVez } = useMemo(() => {

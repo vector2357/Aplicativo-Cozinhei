@@ -15,6 +15,7 @@ import {
   carregar,
   derivar,
   esquecerTudo,
+  type EstadoDoCarregamento,
   type InstantaneoDasExecucoes,
   useInstantaneo,
 } from '@/features/execucoes/estadoDasExecucoes';
@@ -25,7 +26,6 @@ import {
   type DonoDosDados,
   removerExecucao,
 } from '@/features/execucoes/repositorio';
-import type { EstadoDoCarregamento } from '@/hooks/useCarregamento';
 import { modoConectado } from '@/services/supabase';
 import type {
   Execucao,
@@ -37,9 +37,9 @@ import type {
 } from '@/types/dominio';
 
 /**
- * A mesma forma que o `useCarregamento` devolve às telas. É deliberado: o estado
- * global entra no lugar dele sem mexer no JSX dos três estados obrigatórios —
- * vazio, carregando e erro continuam escritos onde estavam.
+ * A mesma forma que o antigo hook de carregamento por tela devolvia. É
+ * deliberado: o estado global entrou no lugar dele sem mexer no JSX dos três
+ * estados obrigatórios — vazio, carregando e erro continuam onde estavam.
  */
 export type Selecao<T> = {
   estado: EstadoDoCarregamento;

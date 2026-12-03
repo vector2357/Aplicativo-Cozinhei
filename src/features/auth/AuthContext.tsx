@@ -1,4 +1,13 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   criarContaRemota,
@@ -34,6 +43,11 @@ type Intencao = 'entrar' | 'criar' | 'google';
  * As credenciais ficam **só em memória**, e só até `autenticar` resolver. Não
  * vão para o AsyncStorage, não entram no `Usuario` e não aparecem em log: o que
  * é persistido depois do login é o token da sessão, nunca a senha.
+ *
+ * Vivem numa `ref`, e não em estado. Nenhuma tela desenha a senha, e em estado
+ * ela entrava nas dependências de `autenticar`: apagá-la depois do sucesso
+ * recriava a função, e a tela de espera — ainda montada durante a troca de
+ * rota — autenticava outra vez, agora com a senha vazia.
  */
 type Pendencia = { intencao: Intencao; senha: string };
 
@@ -126,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // `usuario` só é preenchido quando `autenticar` resolve ou quando a sessão
   // guardada é restaurada.
   const [pendente, setPendente] = useState<Usuario>(USUARIO_EXEMPLO);
-  const [pendencia, setPendencia] = useState<Pendencia>({ intencao: 'entrar', senha: '' });
+  const pendencia = useRef<Pendencia>({ intencao: 'entrar', senha: '' });
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [sessaoVerificada, setSessaoVerificada] = useState(false);
 
@@ -176,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const entrar = useCallback(({ email, senha }: Credenciais) => {
     setPendente({ ...USUARIO_EXEMPLO, email: email.trim() || USUARIO_EXEMPLO.email });
-    setPendencia({ intencao: 'entrar', senha });
+    pendencia.current = { intencao: 'entrar', senha };
   }, []);
 
   const criarConta = useCallback(({ nome, email, senha }: Cadastro) => {
@@ -189,13 +203,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       desde: 'cozinhando desde hoje',
       totalExecucoes: 0,
     });
-    setPendencia({ intencao: 'criar', senha });
+    pendencia.current = { intencao: 'criar', senha };
   }, []);
 
   const entrarComGoogle = useCallback(
     (conta: { nome: string; email: string; iniciais: string }) => {
       setPendente({ ...USUARIO_EXEMPLO, ...conta });
-      setPendencia({ intencao: 'google', senha: '' });
+      pendencia.current = { intencao: 'google', senha: '' };
     },
     [],
   );
@@ -203,14 +217,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const autenticar = useCallback(
     async (sinal?: AbortSignal) => {
       if (modoConectado()) {
-        const autenticado = await autenticarNoServidor(pendente, pendencia);
+        const autenticado = await autenticarNoServidor(pendente, pendencia.current);
         // Cancelou durante a ida ao servidor: a conta pode ter sido criada, mas
         // a sessão não é aplicada e o usuário continua fora.
         if (sinal?.aborted) return;
 
-        setPendente(autenticado);
         // A senha sai da memória assim que deixa de ser necessária.
-        setPendencia((atual) => ({ ...atual, senha: '' }));
+        pendencia.current = { ...pendencia.current, senha: '' };
+        // Só `usuario` muda. Mexer em `pendente` aqui recriaria `autenticar` e
+        // dispararia uma segunda ida ao servidor (ver `Pendencia`).
         setUsuario(autenticado);
         return;
       }
@@ -228,12 +243,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await salvarSessao(pendente).catch(() => {});
       setUsuario(pendente);
     },
-    [pendente, pendencia],
+    [pendente],
   );
 
   const sair = useCallback(() => {
     setUsuario(null);
-    setPendencia({ intencao: 'entrar', senha: '' });
+    pendencia.current = { intencao: 'entrar', senha: '' };
     // Sem `await`: a volta ao login não tem por que esperar o servidor nem o
     // disco. Encerrar a sessão remota e falhar nisso não prende ninguém dentro.
     if (modoConectado()) sairRemoto().catch(() => {});

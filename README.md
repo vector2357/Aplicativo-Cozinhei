@@ -16,7 +16,8 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 - **Recursos do dispositivo:** câmera (`expo-image-picker`) e sistema de arquivos (`expo-file-system`)
 - **Gerenciamento de estado:** React Context sobre um store com `useSyncExternalStore`, sem biblioteca externa
 - **Armazenamento de mídia:** Supabase Storage previsto; nesta etapa a foto fica no diretório de documentos do aparelho
-- **Armazenamento local:** SQLite (expo-sqlite) e AsyncStorage
+- **Armazenamento local:** SQLite (expo-sqlite) e AsyncStorage; o token de sessão fica no armazenamento cifrado do sistema (`expo-secure-store`)
+- **Qualidade:** Jest + React Native Testing Library (cobertura mínima de 70%), ESLint (`eslint-config-expo`) e TypeScript em modo estrito
 - **APIs externas:** leitura de páginas de receita por HTTP (JSON-LD do schema.org, com o Jina Reader como leitor de apoio); API de LLM e de transcrição de áudio previstas para o módulo de IA
 
 > O **armazenamento local** está implementado desde a etapa 04, e o **backend**
@@ -29,7 +30,8 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 > módulo de IA seguem previstos para as próximas etapas. Desde a etapa 07 há
 > **estado global** — as execuções do dono vivem num store só, consumido por oito
 > telas — e **uso de recurso nativo**: a câmera, para fotografar o prato na ficha
-> de execução.
+> de execução. A etapa 08 tratou de **segurança e qualidade**: token no
+> armazenamento cifrado, comunicação só por https, ESLint e piso de cobertura.
 
 ## Estado do projeto
 
@@ -42,6 +44,7 @@ O foco não é ensinar receitas, e sim guardar de forma estruturada a prática d
 | 05 — Primeira versão funcional com backend | concluída | [`docs/etapa-05.md`](docs/etapa-05.md) |
 | 06 — Integração com API ou serviço externo | concluída | [`docs/etapa-06.md`](docs/etapa-06.md) |
 | 07 — Estado global e recursos do dispositivo | concluída | [`docs/etapa-07.md`](docs/etapa-07.md) |
+| 08 — Segurança, testes e qualidade de código | concluída | [`docs/etapa-08.md`](docs/etapa-08.md) |
 
 ### Telas implementadas
 
@@ -95,6 +98,14 @@ negada, câmera ausente ou captura cancelada seguem com a execução salvável. 
 detalhes, incluindo as permissões e os seis caminhos de falha, estão em
 [`docs/etapa-07.md`](docs/etapa-07.md).
 
+Na etapa 08 o foco foi **segurança e qualidade de código**. O token de sessão
+do Supabase saiu do AsyncStorage (texto puro) e passou para o Keychain/Keystore
+do aparelho, via `expo-secure-store`; o cliente do backend e o leitor de páginas
+recusam qualquer endereço que não seja https; nenhum segredo fica no código ou
+no repositório, o que é conferido por uma suíte de testes própria. O projeto
+ganhou ESLint configurado e o Jest passou a exigir 70% de cobertura — hoje ela
+está acima de 90%. Os detalhes estão em [`docs/etapa-08.md`](docs/etapa-08.md).
+
 A aplicação funciona nos dois modos, por decisão de projeto: **conectado**
 quando há credenciais em `.env`, e **local** quando não há — e aí tudo responde
 contra o SQLite, como na etapa 04. Ver
@@ -119,10 +130,38 @@ npm install
 npm start
 ```
 
-Isso basta para executar em **modo local**. Para o backend, copie `.env.example`
-para `.env` e preencha as duas variáveis do seu projeto no Supabase — o passo a
-passo, incluindo a migração do banco, está em
-[`docs/etapa-05.md`](docs/etapa-05.md) seção 7.
+Isso basta para executar em **modo local**. Para o **modo conectado**:
+
+1. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` (com
+   `https://`) e `EXPO_PUBLIC_SUPABASE_ANON_KEY` do seu projeto no Supabase.
+2. No painel do Supabase, abra o **SQL Editor** e rode **todas** as migrações
+   de [`supabase/migrations/`](supabase/migrations/), **uma de cada vez e na
+   ordem do número**:
+
+   | Migração | O que faz |
+   | --- | --- |
+   | `0001_execucoes.sql` | cria a tabela `execucoes`, o índice e as políticas de RLS |
+   | `0002_foto_da_execucao.sql` | acrescenta a coluna `foto` |
+
+   As migrações são **cumulativas**: o aplicativo usa o esquema que resulta da
+   soma de todas. Um banco que recebeu só a primeira abre o app com erro em
+   todas as telas de dados (`column execucoes.foto does not exist` no log do
+   Supabase). Todas usam `if not exists`, então rodar de novo uma que já foi
+   aplicada não estraga nada.
+3. Para conferir, rode no SQL Editor:
+
+   ```sql
+   select column_name from information_schema.columns
+   where table_schema = 'public' and table_name = 'execucoes';
+   ```
+
+   A lista precisa ter `foto`. A suíte `esquema-remoto.test.ts` confere, a cada
+   `npm test`, que toda coluna usada pelo código existe nas migrações.
+4. Reinicie o servidor de desenvolvimento (`npm start`): as variáveis do `.env`
+   são lidas na hora do build.
+
+O passo a passo detalhado do backend, com a criação do projeto e a configuração
+do Auth, está em [`docs/etapa-05.md`](docs/etapa-05.md) seção 7.
 
 O terminal mostra um QR Code: leia com o Expo Go (Android) ou com a câmera
 (iOS). Para abrir direto num destino:
@@ -133,13 +172,19 @@ npm run ios       # simulador iOS (requer macOS)
 npm run web       # navegador
 ```
 
-### Verificação
+### Testes e qualidade
 
 ```bash
+npm test                            # 624 testes automatizados, em 30 suítes
+npm run test:cobertura              # testes + cobertura (falha abaixo de 70%)
+npm run lint                        # ESLint, sem aceitar avisos
 npm run typecheck                   # TypeScript, modo estrito
-npm test                            # 589 testes automatizados, em 28 suítes
+npm run qualidade                   # typecheck + lint + testes com cobertura
 npx expo export --platform android  # pega erro de resolução de módulo
 ```
+
+Nenhum desses comandos precisa de `.env` ou de rede. O relatório de cobertura
+fica em `coverage/lcov-report/index.html`.
 
 > O `.npmrc` na raiz fixa `legacy-peer-deps=true`, para resolver um conflito de
 > peer dependency entre a versão de `react` fixada pelo Expo SDK 57 e a
@@ -152,11 +197,11 @@ src/
 ├── app/            # rotas (Expo Router)
 ├── components/     # ui/ · execucao/ · navegacao/ · auth/
 ├── features/       # regras de negócio: auth/ · execucoes/ · receitas/ · aviso/ · navegacao/
-├── services/       # o cliente do backend, o leitor de páginas e a câmera
-├── hooks/          # carregamento, teclado, foco, movimento, layout
+├── services/       # o cliente do backend, o armazenamento seguro, o leitor de páginas e a câmera
+├── hooks/          # teclado, foco, erros de formulário, movimento, layout
 ├── theme/          # cor, tipografia, espaçamento
 ├── types/          # tipos do domínio
-├── utils/          # formatação brasileira
+├── utils/          # formatação brasileira, validação e verificação de https
 └── __tests__/      # testes
 
 supabase/
@@ -172,3 +217,4 @@ supabase/
 - Relatório da etapa 05: [`docs/etapa-05.md`](docs/etapa-05.md)
 - Relatório da etapa 06: [`docs/etapa-06.md`](docs/etapa-06.md)
 - Relatório da etapa 07: [`docs/etapa-07.md`](docs/etapa-07.md)
+- Relatório da etapa 08: [`docs/etapa-08.md`](docs/etapa-08.md)

@@ -1,5 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+import { armazenamentoSeguro } from '@/services/armazenamentoSeguro';
+import { ehHttps } from '@/utils/https';
 
 /**
  * As duas variáveis são lidas de dentro de funções, e não numa constante no topo
@@ -38,12 +40,18 @@ export function supabase(): SupabaseClient {
   if (!endereco || !anon) {
     throw new Error('supabase não configurado: faltam EXPO_PUBLIC_SUPABASE_URL e/ou _ANON_KEY');
   }
+  // Senha e token atravessam esta conexão. Um `.env` com `http://` não pode
+  // virar tráfego em texto puro por descuido: falha aqui, antes do primeiro byte.
+  if (!ehHttps(endereco)) {
+    throw new Error('o endereço do servidor precisa começar com https://');
+  }
 
   cliente = createClient(endereco, anon, {
     auth: {
-      // A sessão vive no mesmo armazenamento da etapa 04, e é o que faz reabrir
-      // o aplicativo cair direto na conta — agora com token de verdade.
-      storage: AsyncStorage,
+      // A sessão guardada é o que faz reabrir o aplicativo cair direto na conta.
+      // Ela carrega o token de renovação, que vale por semanas — por isso vai
+      // para o armazenamento cifrado do sistema, e não para o AsyncStorage.
+      storage: armazenamentoSeguro,
       persistSession: true,
       autoRefreshToken: true,
       // Só faz sentido na web, onde o token volta na barra de endereços. E

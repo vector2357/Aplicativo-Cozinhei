@@ -19,7 +19,18 @@ type LinhaGuardada = {
   criado_em: number;
 };
 
-type Chamada = { operacao: string; tabela: string; carga?: Record<string, unknown> };
+/**
+ * `colunas` são as que a chamada CITA fora da carga — a lista do `select`, a do
+ * `order` e a do `eq`. Junto com as chaves da carga, é tudo o que o servidor de
+ * verdade vai procurar na tabela; é o que o teste de contrato confere contra as
+ * migrações.
+ */
+type Chamada = {
+  operacao: string;
+  tabela: string;
+  carga?: Record<string, unknown>;
+  colunas?: string[];
+};
 
 const estado = {
   conectado: false,
@@ -35,6 +46,8 @@ const estado = {
   /** A próxima autenticação falha com esta mensagem crua do servidor. */
   falhaDeAutenticacao: null as string | null,
   chamadas: [] as Chamada[],
+  /** Cada ida ao Auth, com a senha recebida — para provar que é uma só. */
+  autenticacoes: [] as { tipo: 'entrar' | 'criar'; senha: string }[],
 };
 
 // --- controles do teste -----------------------------------------------------
@@ -49,6 +62,7 @@ export function reiniciarBackendFalso(): void {
   estado.portaoQuebrado = false;
   estado.falhaDeAutenticacao = null;
   estado.chamadas = [];
+  estado.autenticacoes = [];
 }
 
 export function ligarBackendFalso(): void {
@@ -86,6 +100,10 @@ export function quebrarPortao(): void {
  */
 export function proximaAutenticacaoFalha(mensagem: string): void {
   estado.falhaDeAutenticacao = mensagem;
+}
+
+export function autenticacoesFeitas(): { tipo: 'entrar' | 'criar'; senha: string }[] {
+  return [...estado.autenticacoes];
 }
 
 export function chamadasFeitas(): Chamada[] {
@@ -140,9 +158,10 @@ function sessaoDe(email: string): Sessao {
 
 function tabelaDeExecucoes(tabela: string) {
   return {
-    select: (_colunas: string) => ({
-      order: async (_coluna: string, _opcoes: { ascending: boolean }) => {
-        estado.chamadas.push({ operacao: 'select', tabela });
+    select: (lista: string) => ({
+      order: async (coluna: string, _opcoes: { ascending: boolean }) => {
+        const colunas = [...lista.split(',').map((nome) => nome.trim()), coluna];
+        estado.chamadas.push({ operacao: 'select', tabela, colunas });
         const falha = consumirFalha();
         if (falha) return { data: null, error: { message: falha } };
 
@@ -166,8 +185,8 @@ function tabelaDeExecucoes(tabela: string) {
     },
 
     update: (carga: Record<string, unknown>) => ({
-      eq: async (_coluna: string, valor: string) => {
-        estado.chamadas.push({ operacao: 'update', tabela, carga });
+      eq: async (coluna: string, valor: string) => {
+        estado.chamadas.push({ operacao: 'update', tabela, carga, colunas: [coluna] });
         const falha = consumirFalha();
         if (falha) return { error: { message: falha } };
 
@@ -179,8 +198,8 @@ function tabelaDeExecucoes(tabela: string) {
     }),
 
     delete: () => ({
-      eq: async (_coluna: string, valor: string) => {
-        estado.chamadas.push({ operacao: 'delete', tabela });
+      eq: async (coluna: string, valor: string) => {
+        estado.chamadas.push({ operacao: 'delete', tabela, colunas: [coluna] });
         const falha = consumirFalha();
         if (falha) return { error: { message: falha } };
 
@@ -207,6 +226,7 @@ export function supabase() {
       },
 
       signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+        estado.autenticacoes.push({ tipo: 'entrar', senha: password });
         const forcada = consumirFalhaDeAutenticacao();
         if (forcada) return { data: { session: null }, error: { message: forcada } };
 
@@ -228,6 +248,7 @@ export function supabase() {
         password: string;
         options?: { data?: { nome?: string } };
       }) => {
+        estado.autenticacoes.push({ tipo: 'criar', senha: password });
         const forcada = consumirFalhaDeAutenticacao();
         if (forcada) return { data: { session: null }, error: { message: forcada } };
 

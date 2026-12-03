@@ -26,7 +26,6 @@ export default function TelaEntrando() {
   useEffect(() => {
     const controlador = new AbortController();
     desistencia.current = controlador;
-    setErro(null);
 
     autenticar(controlador.signal)
       .then(() => {
@@ -60,7 +59,11 @@ export default function TelaEntrando() {
         <EstadoErro
           titulo="não consegui entrar"
           descricao={erro}
-          acao={{ rotulo: 'tentar de novo', onPress: () => setTentativa((n) => n + 1) }}
+          acao={{ rotulo: 'tentar de novo', onPress: () => {
+              setErro(null);
+              setTentativa((n) => n + 1);
+            },
+          }}
         />
 
         <View style={estilos.rodape}>

@@ -3,6 +3,11 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { limparSessao } from '@/features/auth/sessaoArmazenada';
 import { color } from '@/theme';
 
+// A primeira montagem de cada arquivo carrega todas as rotas de `src/app` do
+// zero, e com a instrumentação de cobertura isso sozinho passa dos 20 s do
+// padrão global. O teto maior vale só para as suítes que montam o roteador.
+jest.setTimeout(60000);
+
 /** Achata o style de um elemento, que pode ser objeto ou array aninhado. */
 function estiloDe(elemento: { props: { style?: unknown } }): Record<string, unknown> {
   const plano: Record<string, unknown> = {};

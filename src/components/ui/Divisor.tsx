@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, spacing, text } from '@/theme';
+import { spacing, text } from '@/theme';
 
 export function Divisor({ rotulo }: { rotulo: string }) {
   return (

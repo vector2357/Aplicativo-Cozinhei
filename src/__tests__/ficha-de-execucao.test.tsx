@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/features/auth/AuthContext';
@@ -261,8 +261,11 @@ describe('ficha em edição', () => {
     await render(<TelaFicha />, { wrapper: comSessao });
     await screen.findByRole('header', { name: 'editar execução' });
 
-    // Sai do banco enquanto a ficha está aberta.
-    await removerExecucao(DONO, criada.id);
+    // Sai do banco enquanto a ficha está aberta. Dentro de `act` porque o aviso
+    // de mudança faz o provider recarregar — é uma atualização de estado de verdade.
+    await act(async () => {
+      await removerExecucao(DONO, criada.id);
+    });
 
     expect(await screen.findByText('não encontrei esta execução')).toBeTruthy();
     // O formulário sai junto: não há o que salvar numa ficha que não existe.

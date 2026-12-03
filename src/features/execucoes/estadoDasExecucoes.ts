@@ -6,8 +6,10 @@ import {
   listarExecucoes,
   obterContextoDoDono,
 } from '@/features/execucoes/repositorio';
-import type { EstadoDoCarregamento } from '@/hooks/useCarregamento';
 import type { Execucao } from '@/types/dominio';
+
+/** Em que ponto está a carga dos dados que uma tela mostra. */
+export type EstadoDoCarregamento = 'carregando' | 'erro' | 'pronto';
 
 /**
  * O conjunto de dados do dono, num objeto só. É a fonte única da verdade das
@@ -38,8 +40,7 @@ let instantaneo: InstantaneoDasExecucoes = VAZIO;
 const ouvintes = new Set<() => void>();
 
 // Cada carga leva um número. Só a mais recente pode publicar: sem isto, uma
-// leitura lenta do dono anterior sobrescreveria a do dono atual — o mesmo
-// defeito que o `useCarregamento` evita com a bandeira `atual`.
+// leitura lenta do dono anterior sobrescreveria a do dono atual.
 let geracao = 0;
 
 function publicar(proximo: InstantaneoDasExecucoes): void {

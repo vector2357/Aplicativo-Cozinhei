@@ -17,6 +17,11 @@ import {
   removerExecucao,
 } from '@/features/execucoes/repositorio';
 
+// A primeira montagem de cada arquivo carrega todas as rotas de `src/app` do
+// zero, e com a instrumentação de cobertura isso sozinho passa dos 20 s do
+// padrão global. O teto maior vale só para as suítes que montam o roteador.
+jest.setTimeout(60000);
+
 jest.mock('@/services/supabase');
 
 const falso = jest.requireMock('@/services/supabase') as typeof import('@/services/__mocks__/supabase');
@@ -270,6 +275,68 @@ describe('pelas telas · entrada contra o servidor', () => {
     expect(screen.getByText('e-mail ou senha incorretos.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'tentar de novo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'voltar para a entrada' })).toBeTruthy();
+
+    app.desmontar();
+  });
+
+  it('"tentar de novo" limpa o erro e pergunta ao servidor outra vez', async () => {
+    falso.ligarBackendFalso();
+    falso.semearConta(DONO, SENHA, 'Marina');
+    falso.proximaAutenticacaoFalha('Network request failed');
+
+    const app = await montarEm('/');
+
+    await fireEvent.changeText(screen.getByLabelText('e-mail'), DONO);
+    await fireEvent.changeText(screen.getByLabelText('senha'), SENHA);
+    await fireEvent.press(screen.getByRole('button', { name: 'entrar' }));
+    await deixarResolver();
+    expect(screen.getByText('não consegui falar com o servidor. verifique sua conexão.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'tentar de novo' }));
+    await deixarResolver();
+
+    expect(app.caminho()).toBe('/inicio');
+    expect(screen.queryByText('não consegui entrar')).toBeNull();
+
+    app.desmontar();
+  });
+
+  // Depois do sucesso, o contexto guarda o usuário que veio do servidor e apaga a
+  // senha. Se isso recriasse `autenticar`, a tela de espera — ainda montada
+  // durante a troca de rota — autenticaria de novo, agora com a senha vazia.
+  it('entrar vai ao servidor uma vez só, e com a senha digitada', async () => {
+    falso.ligarBackendFalso();
+    falso.semearConta(DONO, SENHA, 'Marina');
+
+    const app = await montarEm('/');
+
+    await fireEvent.changeText(screen.getByLabelText('e-mail'), DONO);
+    await fireEvent.changeText(screen.getByLabelText('senha'), SENHA);
+    await fireEvent.press(screen.getByRole('button', { name: 'entrar' }));
+    await deixarResolver();
+    await deixarResolver();
+
+    expect(app.caminho()).toBe('/inicio');
+    expect(falso.autenticacoesFeitas()).toEqual([{ tipo: 'entrar', senha: SENHA }]);
+
+    app.desmontar();
+  });
+
+  it('criar conta vai ao servidor uma vez só', async () => {
+    falso.ligarBackendFalso();
+
+    const app = await montarEm('/criar-conta');
+
+    await fireEvent.changeText(screen.getByLabelText('como te chamamos'), 'Marina');
+    await fireEvent.changeText(screen.getByLabelText('e-mail'), DONO);
+    await fireEvent.changeText(screen.getByLabelText('senha'), SENHA);
+    await fireEvent.press(screen.getByLabelText('aceito os termos de uso e a política de privacidade'));
+    await fireEvent.press(screen.getByRole('button', { name: 'criar minha conta' }));
+    await deixarResolver();
+    await deixarResolver();
+
+    expect(app.caminho()).toBe('/inicio');
+    expect(falso.autenticacoesFeitas()).toEqual([{ tipo: 'criar', senha: SENHA }]);
 
     app.desmontar();
   });

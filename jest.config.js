@@ -21,5 +21,16 @@ module.exports = {
   // uma falha que depende da carga da máquina — pior que uma suíte lenta,
   // porque ninguém sabe se é bug ou azar.
   testTimeout: 20000,
-  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts'],
+  // Mesmo com o teto acima, as suítes que montam o navegador inteiro estouram
+  // quando a máquina inteira roda teste ao mesmo tempo: a primeira de cada uma
+  // carrega todas as rotas, e com um processo por núcleo isso passa de 20 s.
+  // Metade dos núcleos mantém a suíte estável sem deixá-la lenta.
+  maxWorkers: '50%',
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts', '!src/**/__mocks__/**'],
+  coverageReporters: ['text', 'text-summary', 'lcov'],
+  // Piso exigido pela etapa 08. Abaixo dele `npm run test:cobertura` falha —
+  // cobertura que só é medida, e não cobrada, cai sem ninguém notar.
+  coverageThreshold: {
+    global: { statements: 70, branches: 70, functions: 70, lines: 70 },
+  },
 };

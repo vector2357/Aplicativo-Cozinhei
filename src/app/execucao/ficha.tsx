@@ -65,6 +65,7 @@ export default function TelaFicha() {
   useEffect(() => {
     if (!original) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- cópia única do dado carregado para o formulário, ver acima
     setCampos({
       prato: original.prato,
       tempo: String(minutosDe(original.tempo)),

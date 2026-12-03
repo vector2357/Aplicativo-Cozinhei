@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { MidiaPlaceholder } from '@/components/ui';
@@ -33,11 +33,11 @@ export function FotoDaExecucao({
   // O arquivo pode ter sido apagado por fora do aplicativo, e aí o `Image`
   // falha em silêncio e deixa um quadro vazio. Voltar ao marcador é o que
   // mantém a tela legível em vez de parecer defeito.
-  const [falhou, setFalhou] = useState(false);
-
-  // Trocar a foto tem de dar nova chance ao carregamento: sem isto, uma falha
-  // antiga condenaria o arquivo novo ao marcador.
-  useEffect(() => setFalhou(false), [foto]);
+  //
+  // Guarda QUAL foto falhou, e não um booleano: trocar a foto dá nova chance ao
+  // carregamento sem precisar de efeito para zerar a falha antiga.
+  const [fotoQueFalhou, setFotoQueFalhou] = useState<string | null>(null);
+  const falhou = fotoQueFalhou !== null && fotoQueFalhou === foto;
 
   if (!foto || falhou) {
     return <MidiaPlaceholder largura={largura} altura={altura} raio={raio} style={style} />;
@@ -55,7 +55,7 @@ export function FotoDaExecucao({
         source={{ uri: foto }}
         style={estilos.imagem}
         resizeMode="cover"
-        onError={() => setFalhou(true)}
+        onError={() => setFotoQueFalhou(foto)}
       />
     </View>
   );

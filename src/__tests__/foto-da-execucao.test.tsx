@@ -298,7 +298,6 @@ describe('a foto na ficha', () => {
     mockParametrosDaRota = { id: criada.id };
 
     await render(<TelaFicha />, { wrapper: comSessao });
-    // eslint-disable-next-line no-console
     await screen.findByRole('header', { name: 'editar execução' });
 
     expect(await screen.findByLabelText('trocar a foto')).toBeTruthy();

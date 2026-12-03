@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { ehHttps } from '@/utils/https';
+
 /** Teto de espera de cada tentativa. Acima disso a página não vem mais. */
 const TEMPO_LIMITE_MS = 20000;
 
@@ -23,6 +25,11 @@ const chave = (): string | undefined => process.env.EXPO_PUBLIC_JINA_API_KEY;
  * não é navegador.
  */
 export async function lerPagina(endereco: string, sinal?: AbortSignal): Promise<string> {
+  // Última barreira antes da rede. O portão do endereço já devolve https, mas
+  // este módulo não confia em quem o chama — e o endereço segue também para o
+  // leitor da Jina, que o buscaria em texto puro do mesmo jeito.
+  if (!ehHttps(endereco)) throw new Error('só são feitas requisições https');
+
   // Na web a tentativa direta falha sempre, e falha com erro de CORS no
   // console. Pular evita o susto e a ida de graça à rede.
   if (Platform.OS !== 'web') {
